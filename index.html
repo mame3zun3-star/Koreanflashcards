@@ -1614,7 +1614,120 @@
         }
       );
     }
+// ==================== 音声読み上げ ====================
+function speakText(text) {
+  if (!text) return;
 
+  // ブラウザが音声読み上げに対応しているか確認
+  if (!('speechSynthesis' in window)) {
+    showToast('このブラウザは音声読み上げに対応していません', 'error');
+    return;
+  }
+
+  // 前の読み上げを停止
+  window.speechSynthesis.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+
+  // 韓国語に設定
+  utterance.lang = 'ko-KR';
+  utterance.rate = 0.85;
+  utterance.pitch = 1;
+
+  // 韓国語の音声があれば優先して使用
+  const voices = window.speechSynthesis.getVoices();
+  const koreanVoice = voices.find(voice =>
+    voice.lang.toLowerCase().startsWith('ko')
+  );
+
+  if (koreanVoice) {
+    utterance.voice = koreanVoice;
+  }
+
+  window.speechSynthesis.speak(utterance);
+}
+
+// 現在表示しているカードを読み上げる
+function speakCurrent() {
+  if (!cards || cards.length === 0) return;
+
+  const card = cards[currentIndex];
+  speakText(card.kr);
+}
+    // ==================== テキストからカードを作成 ====================
+function importCards(mode = 'append') {
+  const input = document.getElementById('bulk-input').value.trim();
+
+  if (!input) {
+    showToast('テキストを入力してください', 'error');
+    return;
+  }
+
+  const lines = input.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  const newCards = [];
+
+  // スラッシュ区切り、または韓国語・日本語の交互入力に対応
+  if (lines.some(line => line.includes('/'))) {
+    lines.forEach(line => {
+      const index = line.indexOf('/');
+      if (index === -1) return;
+
+      const kr = line.slice(0, index).trim();
+      const ja = line.slice(index + 1).trim();
+
+      if (kr && ja) newCards.push({ kr, ja });
+    });
+  } else {
+    for (let i = 0; i + 1 < lines.length; i += 2) {
+      newCards.push({
+        kr: lines[i],
+        ja: lines[i + 1]
+      });
+    }
+  }
+
+  if (newCards.length === 0) {
+    showToast('カードにできる文章がありません', 'error');
+    return;
+  }
+
+  const now = Date.now();
+
+  const cardsToAdd = newCards.map((card, index) => ({
+    id: `card-${now}-${index}`,
+    kr: card.kr,
+    ja: card.ja,
+    level: 0,
+    streak: 0,
+    wrongCount: 0,
+    nextReviewAt: now
+  }));
+
+  if (mode === 'replace') {
+    cards = cardsToAdd;
+  } else {
+    cards.push(...cardsToAdd);
+  }
+
+  currentIndex = 0;
+  isFlipped = false;
+
+  saveCards();
+  renderAll();
+
+  document.getElementById('bulk-input').value = '';
+
+  showToast(`${cardsToAdd.length}枚のカードを作成しました！`);
+}
+
+// ==================== カードを入れ替える ====================
+function confirmReplaceCards() {
+  openModal(
+    'カードを入れ替えますか？',
+    '現在のカードをすべて削除して、新しいカードを登録します。',
+    () => importCards('replace')
+  );
+}
     function fillSampleText() {
       const sample = [
         '잘 지냈어요? 오랜만이에요.',
