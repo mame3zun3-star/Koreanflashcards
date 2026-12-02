@@ -154,8 +154,7 @@ function record(correct){const key=new Date().toLocaleDateString('en-CA');if(!hi
 function todayReviews(){const key=new Date().toLocaleDateString('en-CA');return history[key]?.total||0}
 function answer(correct){const list=active();if(!list.length||!flipped)return;const target=list[index];const c=cards.find(x=>x.id===target.id);if(!c)return;const now=Date.now();if(correct){c.level=Math.min(5,c.level+1);c.streak++;c.nextReviewAt=now+intervals[c.level]*86400000;toast(`正解！次は${intervals[c.level]}日後に復習`)}else{c.level=0;c.streak=0;c.wrongCount++;c.nextReviewAt=now+60000;toast('次の復習でもう一度チャレンジ！')};record(correct);flipped=false;showCandidates=false;if(mode==='all')index=(index+1)%Math.max(1,list.length);save();render();if(autoSpeak&&active().length)speakCurrent()}
 function parseInput(raw){
- const lines=raw.split(/?
-/).map(x=>x.trim()).filter(x=>x&&!/^```/.test(x)),out=[];
+  const lines=raw.split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!/^```/.test(x)),out=[];
  const hasSlash=lines.some(line=>line.includes('/')||line.includes('／'));
  if(hasSlash){
   let unmatched=false;
@@ -190,12 +189,14 @@ $('all-mode').addEventListener('click',()=>{mode='all';index=0;flipped=false;sho
 $('go-edit').addEventListener('click',()=>switchTab('edit'));
 $('add-btn').addEventListener('click',()=>importCards(false));
 $('replace-btn').addEventListener('click',()=>importCards(true));
-$('sample-btn').addEventListener('click',()=>$('bulk-input').value='안녕하세요.
+$('sample-btn').addEventListener('click',()=>{
+  $('bulk-input').value=`안녕하세요.
 こんにちは。
 감사합니다.
 ありがとうございます。
 오늘 날씨가 좋아요.
-今日は天気がいいです。');
+今日は天気がいいです。`;
+});
 $('clear-input-btn').addEventListener('click',()=>{if(!$('bulk-input').value)return;$('bulk-input').value='';toast('入力内容を削除しました')});
 $('copy-prompt-btn').addEventListener('click',async()=>{const promptText=$('ai-prompt').textContent.trim();try{await navigator.clipboard.writeText(promptText);toast('おすすめプロンプトをコピーしました！')}catch(e){const area=document.createElement('textarea');area.value=promptText;document.body.appendChild(area);area.select();const ok=document.execCommand('copy');area.remove();toast(ok?'おすすめプロンプトをコピーしました！':'コピーできませんでした。文章を長押ししてコピーしてね。')}});
 $('deck-list').addEventListener('click',e=>{const s=e.target.closest('[data-speak]'),d=e.target.closest('[data-delete]');if(s)speakText(cards[Number(s.dataset.speak)]?.kr);if(d)removeCard(Number(d.dataset.delete))});
