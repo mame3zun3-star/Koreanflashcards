@@ -148,7 +148,35 @@ function extractCandidates(sentence){
 }
 function renderCandidates(sentence){currentCandidates=extractCandidates(sentence);const host=$('candidate-list');if(!currentCandidates.length){host.innerHTML='<div class="muted">抽出できる候補がありません。</div>';return}host.innerHTML=currentCandidates.map((x,i)=>`<label class="candidate-row"><input type="checkbox" data-candidate-check="${i}"><span><span class="candidate-term">${escapeHTML(x.term)}</span><span class="candidate-kind">${escapeHTML(x.kind)}</span><input class="candidate-ja" data-candidate-ja="${i}" type="text" placeholder="日本語の意味を入力" value="${escapeHTML(x.meaning)}"></span></label>`).join('');}
 function addSelectedCandidates(){const selected=[...$('candidate-list').querySelectorAll('[data-candidate-check]:checked')];if(!selected.length){toast('カードにしたい単語・表現を選んでね');return}const now=Date.now();let added=0,skipped=0;for(const check of selected){const i=Number(check.dataset.candidateCheck);const term=currentCandidates[i]?.term||'';const meaning=$('candidate-list').querySelector(`[data-candidate-ja="${i}"]`)?.value.trim()||'';if(!meaning){toast('選んだ候補の日本語の意味を入力してね');return}if(cards.some(c=>c.kr===term&&c.ja===meaning)){skipped++;continue}cards.push(normalize({id:`card-${now}-${added}-${Math.random().toString(36).slice(2,7)}`,kr:term,ja:meaning,nextReviewAt:now,folderId:''},cards.length));added++}save();render();if(added)toast(`${added}枚の単語カードを追加しました${skipped?`（重複${skipped}枚はスキップ）`:''}`);else toast('同じカードはすでに登録されています')}
-function speakText(text,rate=1.0){if(!text)return;if(!('speechSynthesis'in window)){toast('このブラウザは音声読み上げに対応していません');return}window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang='ko-KR';u.rate=rate;const voices=window.speechSynthesis.getVoices();const voice=voices.find(v=>v.lang&&v.lang.toLowerCase().startsWith('ko'));if(voice)u.voice=voice;window.speechSynthesis.speak(u)}
+
+function speakText(text,rate=1.0){
+ if(!text)return;
+ if(!('speechSynthesis'in window)){
+  toast('このブラウザは音声読み上げに対応していません');
+  return;
+ }
+
+ const synth=window.speechSynthesis;
+ synth.cancel();
+
+ const u=new SpeechSynthesisUtterance(text);
+ u.lang='ko-KR';
+ u.rate=rate;
+
+ const voices=synth.getVoices();
+ const voice=voices.find(v=>
+  v.lang&&
+  v.lang.toLowerCase().startsWith('ko')&&
+  v.name.includes('Jian')
+ );
+
+ if(voice){
+  u.voice=voice;
+ }
+
+ synth.speak(u);
+}
+
 function speakCurrent(rate=1.0){const c=active()[index];if(c)speakText(c.kr,rate)}
 function record(correct){const key=new Date().toLocaleDateString('en-CA');if(!history[key])history[key]={total:0,correct:0,wrong:0};history[key].total++;history[key][correct?'correct':'wrong']++}
 function todayReviews(){const key=new Date().toLocaleDateString('en-CA');return history[key]?.total||0}
