@@ -17,7 +17,15 @@ button,textarea{font:inherit}button{cursor:pointer;border:0}.app{max-width:760px
 <header class="top"><div><div class="brand">한글 · ハングル・カード</div><div class="sub">毎日少しずつ、韓国語を身につけよう</div></div><div class="muted" id="today-count">今日 0回</div></header>
 <nav class="nav"><button class="active" data-tab="study">学習する</button><button data-tab="edit">追加・管理</button><button data-tab="stats">学習記録</button></nav>
 <section id="study-view">
- <div class="panel"><div class="row"><div class="modes"><button id="due-mode" class="active">今日の復習 <span id="due-count">0</span></button><button id="all-mode">全カード</button></div><label class="muted"><input type="checkbox" id="auto-speak"> 自動読み上げ</label></div><div class="row" style="margin-top:10px"><span class="count" id="progress">0 / 0 枚</span><span class="count" id="level-label">レベル —</span></div></div>
+<div class="row" style="margin-top:10px">
+ <label class="muted">
+  学習するフォルダ
+  <select id="study-folder" class="folder-select">
+   <option value="all">すべて</option>
+   <option value="unfiled">未分類</option>
+  </select>
+ </label>
+</div><button id="due-mode" class="active">今日の復習 <span id="due-count">0</span></button><button id="all-mode">全カード</button></div><label class="muted"><input type="checkbox" id="auto-speak"> 自動読み上げ</label></div><div class="row" style="margin-top:10px"><span class="count" id="progress">0 / 0 枚</span><span class="count" id="level-label">レベル —</span></div></div>
  <div id="study-content">
   <div class="card-wrap" id="card-wrap" role="button" tabindex="0" aria-label="カードを裏返す">
    <div class="card-inner" id="card-inner">
@@ -83,7 +91,18 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(cards));localStorage
 function normalize(c,i){const now=Date.now();return {id:String(c.id??`card-${now}-${i}-${Math.random().toString(36).slice(2,7)}`),kr:String(c.kr??c.front??''),ja:String(c.ja??c.back??''),level:Math.max(0,Math.min(5,Number(c.level)||0)),streak:Number(c.streak)||0,wrongCount:Number(c.wrongCount)||0,nextReviewAt:Number(c.nextReviewAt)||now,folderId:String(c.folderId||'')}}
 function load(){cards=safeRead(KEY,[]);if(!Array.isArray(cards))cards=[];cards=cards.map(normalize).filter(c=>c.kr.trim()&&c.ja.trim());history=safeRead(HISTORY_KEY,{});if(!history||typeof history!=='object'||Array.isArray(history))history={};folders=safeRead(FOLDERS_KEY,[]);if(!Array.isArray(folders))folders=[];folders=folders.filter(f=>f&&typeof f.id==='string'&&typeof f.name==='string');const settings=safeRead(SETTINGS_KEY,{});autoSpeak=!!settings.autoSpeak;$('auto-speak').checked=autoSpeak;save()}
 function dueCards(){return cards.filter(c=>c.nextReviewAt<=Date.now()).sort((a,b)=>a.nextReviewAt-b.nextReviewAt)}
-function active(){return mode==='due'?dueCards():cards}
+function filterStudyFolder(list){
+ return list.filter(c=>{
+  if(studyFolder==='all')return true;
+  if(studyFolder==='unfiled'){
+   return !c.folderId||!folders.some(f=>f.id===c.folderId);
+  }
+  return c.folderId===studyFolder;
+ });
+}
+function active(){
+ return filterStudyFolder(mode==='due'?dueCards():cards);
+}
 function safeText(el,value){el.textContent=value??''}
 function updateFlipUI(){
  $('card-inner').classList.toggle('flipped',flipped);
@@ -94,12 +113,21 @@ function updateFlipUI(){
  $('candidate-panel').classList.toggle('hidden',!(flipped&&showCandidates));
  $('toggle-candidates-btn').textContent=showCandidates?'📝 候補を隠す':'📝 単語を抜き出す';
 }
-function render(){const list=active();if(index>=list.length)index=0;$('due-count').textContent=dueCards().length;$('deck-count').textContent=cards.length;$('today-count').textContent=`今日 ${todayReviews()}回`;$('progress').textContent=list.length?`${index+1} / ${list.length} 枚`:'0 / 0 枚';$('study-content').classList.toggle('hidden',list.length===0);$('empty-study').classList.toggle('hidden',list.length!==0);$('empty-title').textContent=cards.length===0?'カードがまだありません':'今日の復習は完了！';$('empty-message').textContent=cards.length===0?'「追加・管理」から韓国語と日本語訳を登録してね。':mode==='due'?'全カードモードに切り替えると、いつでも練習できます。':'カードを追加すると、ここに表示されます。';
+function render(){const list=active();if(index>=list.length)index=0;$('due-count').textContent=filterStudyFolder(dueCards()).length;$('deck-count').textContent=cards.length;$('today-count').textContent=`今日 ${todayReviews()}回`;$('progress').textContent=list.length?`${index+1} / ${list.length} 枚`:'0 / 0 枚';$('study-content').classList.toggle('hidden',list.length===0);$('empty-study').classList.toggle('hidden',list.length!==0);$('empty-title').textContent=cards.length===0?'カードがまだありません':'今日の復習は完了！';$('empty-message').textContent=cards.length===0?'「追加・管理」から韓国語と日本語訳を登録してね。':mode==='due'?'全カードモードに切り替えると、いつでも練習できます。':'カードを追加すると、ここに表示されます。';
 if(list.length){const c=list[index];safeText($('front-text'),c.kr);safeText($('back-text'),c.ja);safeText($('back-korean-large'),c.kr);if(flipped&&showCandidates)renderCandidates(c.kr);safeText($('front-level'),`Lv.${c.level}`);safeText($('back-level'),`Lv.${c.level}`);safeText($('level-label'),`Lv.${c.level}`);updateFlipUI()}
 $('due-mode').classList.toggle('active',mode==='due');$('all-mode').classList.toggle('active',mode==='all');renderFolders();renderList();renderStats()}
 function folderName(id){return folders.find(f=>f.id===id)?.name||'未分類'}
 function folderOptions(selected=''){return '<option value="" '+(selected===''?'selected':'')+'>未分類</option>'+folders.map(f=>`<option value="${escapeHTML(f.id)}" ${f.id===selected?'selected':''}>${escapeHTML(f.name)}</option>`).join('')}
-function renderFolders(){const grid=$('folder-grid');const allCount=cards.length;let html=`<button class="folder-card ${selectedFolder==='all'?'active':''}" data-folder="all"><b>📚 すべて</b><small>${allCount}枚</small></button><button class="folder-card ${selectedFolder==='unfiled'?'active':''}" data-folder="unfiled"><b>📂 未分類</b><small>${cards.filter(c=>!c.folderId||!folders.some(f=>f.id===c.folderId)).length}枚</small></button>`;html+=folders.map(f=>`<button class="folder-card ${selectedFolder===f.id?'active':''}" data-folder="${escapeHTML(f.id)}"><b>📁 ${escapeHTML(f.name)}</b><small>${cards.filter(c=>c.folderId===f.id).length}枚</small></button>`).join('');grid.innerHTML=html;$('bulk-folder').innerHTML=folderOptions($('bulk-folder').value);$('bulk-move-folder').innerHTML=folderOptions($('bulk-move-folder').value);$('rename-folder-btn').disabled=!folders.some(f=>f.id===selectedFolder);$('delete-folder-btn').disabled=!folders.some(f=>f.id===selectedFolder)}
+function renderFolders(){if(studyFolder!=='all'&&studyFolder!=='unfiled'&&!folders.some(f=>f.id===studyFolder))studyFolder='all';
+
+$('study-folder').innerHTML=
+  '<option value="all">すべて</option>'+
+  '<option value="unfiled">未分類</option>'+
+  folders.map(f=>`<option value="${escapeHTML(f.id)}">${escapeHTML(f.name)}</option>`).join('');
+
+$('study-folder').value=studyFolder;
+
+const grid=$('folder-grid');const allCount=cards.length;let html=`<button class="folder-card ${selectedFolder==='all'?'active':''}" data-folder="all"><b>📚 すべて</b><small>${allCount}枚</small></button><button class="folder-card ${selectedFolder==='unfiled'?'active':''}" data-folder="unfiled"><b>📂 未分類</b><small>${cards.filter(c=>!c.folderId||!folders.some(f=>f.id===c.folderId)).length}枚</small></button>`;html+=folders.map(f=>`<button class="folder-card ${selectedFolder===f.id?'active':''}" data-folder="${escapeHTML(f.id)}"><b>📁 ${escapeHTML(f.name)}</b><small>${cards.filter(c=>c.folderId===f.id).length}枚</small></button>`).join('');grid.innerHTML=html;$('bulk-folder').innerHTML=folderOptions($('bulk-folder').value);$('bulk-move-folder').innerHTML=folderOptions($('bulk-move-folder').value);$('rename-folder-btn').disabled=!folders.some(f=>f.id===selectedFolder);$('delete-folder-btn').disabled=!folders.some(f=>f.id===selectedFolder)}
 function renderList(){
  $('deck-count').textContent=cards.length;
  const filtered=cards.map((c,i)=>({...c,_index:i})).filter(c=>selectedFolder==='all'||(selectedFolder==='unfiled'?(!c.folderId||!folders.some(f=>f.id===c.folderId)):c.folderId===selectedFolder));
@@ -212,6 +240,13 @@ $('right-btn').addEventListener('click',()=>answer(true));
 $('wrong-btn').addEventListener('click',()=>answer(false));
 $('speak-normal-btn').addEventListener('click',()=>speakCurrent(1.0));
 $('speak-slow-btn').addEventListener('click',()=>speakCurrent(0.7));
+$('study-folder').addEventListener('change',e=>{
+  studyFolder=e.target.value;
+  index=0;
+  flipped=false;
+  showCandidates=false;
+  render();
+});
 $('due-mode').addEventListener('click',()=>{mode='due';index=0;flipped=false;showCandidates=false;render()});
 $('all-mode').addEventListener('click',()=>{mode='all';index=0;flipped=false;showCandidates=false;render()});
 $('go-edit').addEventListener('click',()=>switchTab('edit'));
